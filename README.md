@@ -46,3 +46,5 @@ scripts/run predict --at 2024-05-15T12:30Z
 ```
 
 The command prints the target interval, score, alert cutoff and decision. Use `scripts/reproduce` to rebuild the full experiment from the pinned inputs, including the benchmarks and tests. [Engineering guide](engineering.md)
+
+from pritam gupta reading this 
