@@ -12,8 +12,8 @@ import { useAsset, assetUrl } from "./data";
 import type { Asset, Assets } from "./data";
 import type { ReactNode } from "react";
 import { Evidence, Source, Status } from "./common";
-import { date, number, scoreText, stamp, time } from "./domain";
-import type { Forecast, Holdout, Model } from "./domain";
+import { date, number, pipelineStages, scoreText, stamp, time } from "./domain";
+import type { Forecast, Holdout, Model, PipelineStage } from "./domain";
 function AssetPanel<K extends Asset>({
   name,
   children,
@@ -470,12 +470,14 @@ export default function Pipeline({
   row,
   model,
   report,
+  initialStage = "Published result",
 }: {
   row: Forecast;
   model: Model;
   report: Holdout;
+  initialStage?: PipelineStage;
 }) {
-  const [stage, setStage] = useState("Published result");
+  const [stage, setStage] = useState<PipelineStage>(initialStage);
   return (
     <>
       <div className="page-heading">
@@ -490,13 +492,7 @@ export default function Pipeline({
       </div>
       <div className="pipeline-layout">
         <nav className="stage-nav" aria-label="Pipeline stages">
-          {[
-            "Source archives",
-            "Spark preparation",
-            "Forecast construction",
-            "Published result",
-            "Execution evidence",
-          ].map((name, i) => (
+          {pipelineStages.map((name, i) => (
             <button
               key={name}
               aria-current={stage === name ? "step" : undefined}

@@ -19,14 +19,17 @@ import {
   precisionRecall,
   scoreText,
 } from "./domain";
-import type { Forecast, Holdout, Model } from "./domain";
+import type { DemoStep, Forecast, Holdout, Model } from "./domain";
+import { EventOverlap } from "./EventOverlap";
 import { Source } from "./common";
 export default function Comparison({
   rows,
   report,
+  returnTo,
 }: {
   rows: Forecast[];
   report: Holdout;
+  returnTo?: DemoStep;
 }) {
   const [model, setModel] = useState<Model>("tape_logistic_0.01");
   const [edited, setEdited] = useState<number | null>(null);
@@ -161,8 +164,8 @@ export default function Comparison({
                 </span>
               ))}
               <span>
-                Dashed baseline · {(official.prevalence * 100).toFixed(2)}% event
-                prevalence
+                Dashed baseline · {(official.prevalence * 100).toFixed(2)}%
+                event prevalence
               </span>
             </div>
           </div>
@@ -256,6 +259,10 @@ export default function Comparison({
             </div>
           ))}
         </div>
+      </section>
+      <section className="panel">
+        <h2>Which stress events did each model catch?</h2>
+        <EventOverlap rows={rows} report={report} returnTo={returnTo} />
       </section>
       <section className="panel">
         <h2>Published operating results</h2>

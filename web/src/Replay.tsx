@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceDot,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { ForecastRecord } from "./ForecastRecord";
+import { ScoreHistory } from "./ScoreHistory";
 import {
   date,
   isAlert,
@@ -23,7 +14,7 @@ import {
   variance,
 } from "./domain";
 import type { Cases, Forecast, Holdout, Model } from "./domain";
-import { Evidence, Modal, Source } from "./common";
+import { Modal, Source } from "./common";
 
 interface Props {
   rows: Forecast[];
@@ -55,13 +46,6 @@ export default function Replay({
   const index = rows.findIndex((row) => stamp(row.issue_utc) === stamp(at));
   const selected = rows[index];
   const cutoff = report.metrics[model].alert_cutoff;
-  const history = useMemo(
-    () =>
-      rows
-        .slice(Math.max(0, index - 48), index + 1)
-        .map((row) => ({ ...row, ts: Date.parse(row.issue_utc) })),
-    [rows, index],
-  );
   const filtered = useMemo(
     () =>
       rows.filter((row) => {
@@ -99,17 +83,7 @@ export default function Replay({
     );
   const endTime = Date.parse(selected.issue_utc) + 30 * 60000;
   const alert = isAlert(selected[model], cutoff);
-  const caseRecord = Object.values(cases).find(
-    (c) => stamp(c.issue_utc) === stamp(selected.issue_utc),
-  );
   const threshold = cases.first_alert.stress_threshold;
-  const visibleRow = revealed
-    ? selected
-    : Object.fromEntries(
-        Object.entries(selected).filter(
-          ([key]) => !["event", "target_rv"].includes(key),
-        ),
-      );
   return (
     <>
       <div className="page-heading">
@@ -168,138 +142,13 @@ export default function Replay({
               {names[model]}
             </span>
           </div>
-          <div
-            className="chart replay-chart"
-            role="img"
-            aria-label="Historical scores through the selected issue time. Select a point or use the previous and next controls below."
-          >
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={history}
-                margin={{ top: 25, right: 28, bottom: 8, left: 4 }}
-                onClick={(state) => {
-                  if (state.activeLabel !== undefined) {
-                    const value = Number(state.activeLabel);
-                    if (history.some((row) => row.ts === value))
-                      choose(stamp(value));
-                  }
-                }}
-              >
-                <CartesianGrid vertical={false} stroke="#e5ebf2" />
-                <XAxis
-                  dataKey="ts"
-                  type="number"
-                  domain={["dataMin", "dataMax"]}
-                  ticks={history
-                    .filter(
-                      (_, i) =>
-                        i % Math.max(1, Math.ceil(history.length / 5)) === 0 ||
-                        i === history.length - 1,
-                    )
-                    .map((row) => row.ts)}
-                  tickFormatter={time}
-                  minTickGap={45}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  domain={model === "persistence" ? [0, "auto"] : [0, 1]}
-                  tickFormatter={(v) =>
-                    model === "persistence"
-                      ? Number(v).toExponential(1)
-                      : Number(v).toFixed(1)
-                  }
-                  width={model === "persistence" ? 76 : 40}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip
-                  labelFormatter={(value) =>
-                    `${date(Number(value))} ${time(Number(value))} UTC`
-                  }
-                  formatter={(value) => [
-                    scoreText(Number(value), model),
-                    names[model],
-                  ]}
-                />
-                <ReferenceLine
-                  y={cutoff}
-                  stroke="#984700"
-                  strokeDasharray="6 5"
-                  label={{
-                    value: `Cutoff ${scoreText(cutoff, model)}`,
-                    position: "insideTopLeft",
-                    fill: "#984700",
-                    fontSize: 14,
-                  }}
-                />
-                <Line
-                  dataKey={model}
-                  type="linear"
-                  stroke="#2459b3"
-                  strokeWidth={2.5}
-                  dot={false}
-                  activeDot={{ r: 6 }}
-                  isAnimationActive={false}
-                />
-                <ReferenceDot
-                  x={Date.parse(selected.issue_utc)}
-                  y={selected[model]}
-                  r={6}
-                  fill="#2459b3"
-                  stroke="white"
-                  strokeWidth={2}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="chart-footer">
-            <span>Completed half-hours only</span>
-            <div className="button-row">
-              <button
-                disabled={index === 0}
-                onClick={() => choose(rows[index - 1].issue_utc)}
-              >
-                Previous
-              </button>
-              <button
-                disabled={index === rows.length - 1}
-                onClick={() => choose(rows[index + 1].issue_utc)}
-              >
-                Next
-              </button>
-            </div>
-          </div>
-          <details>
-            <summary>View chart data</summary>
-            <div className="table-scroll">
-              <table>
-                <caption>Scores available by issue time, UTC</caption>
-                <thead>
-                  <tr>
-                    <th>Issued</th>
-                    <th>Score</th>
-                    <th>Open forecast</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((row) => (
-                    <tr key={row.issue_utc}>
-                      <td>
-                        {date(row.issue_utc)} {time(row.issue_utc)}
-                      </td>
-                      <td>{scoreText(row[model], model)}</td>
-                      <td>
-                        <button onClick={() => choose(row.issue_utc)}>
-                          Select {time(row.issue_utc)}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
+          <ScoreHistory
+            rows={rows}
+            at={at}
+            model={model}
+            cutoff={cutoff}
+            select={choose}
+          />
         </section>
         <aside className="decision panel">
           <p className="context">
@@ -377,42 +226,13 @@ export default function Replay({
           title="Inspect forecast record"
           close={() => setInspecting(false)}
         >
-          <p>
-            Browser request <Source name="forecasts.json" />. Original artifact{" "}
-            <code>results/forecasts.csv.gz</code>.
-          </p>
-          <div className="record-key">
-            <span>
-              Timestamp <strong>{stamp(selected.issue_utc)}</strong>
-            </span>
-            <span>
-              Selected field <strong>{model}</strong>
-            </span>
-            <span>
-              Saved value <strong>{selected[model]}</strong>
-            </span>
-          </div>
-          <Evidence value={visibleRow} />
-          <p>
-            April cutoff <strong>{cutoff}</strong> from{" "}
-            <Source name="holdout.json" />.
-          </p>
-          {!revealed && (
-            <p className="small">
-              Reveal the outcome to display future-derived fields in this
-              record.
-            </p>
-          )}
-          {caseRecord && (
-            <details>
-              <summary>Saved tape-model feature vector · 18 features</summary>
-              <p>
-                Published for this case in <Source name="case_studies.json" />.
-                The tape logistic model uses this complete vector.
-              </p>
-              <Evidence value={caseRecord.feature_values} />
-            </details>
-          )}
+          <ForecastRecord
+            selected={selected}
+            model={model}
+            report={report}
+            cases={cases}
+            revealed={revealed}
+          />
         </Modal>
       )}
       {ledger && (

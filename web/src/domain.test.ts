@@ -5,6 +5,10 @@ import { validate } from "./data.ts";
 import type { Asset } from "./data.ts";
 import {
   models,
+  demoHash,
+  demoSteps,
+  eventOverlap,
+  freshDemo,
   isAlert,
   operatingPoint,
   outcome,
@@ -119,4 +123,60 @@ test("all served evidence passes validation and malformed evidence is rejected",
     >
   ).precision;
   assert.throws(() => validate("holdout.json", malformed));
+});
+
+test("event overlap accounts for all held-out events at the frozen model cutoffs", () => {
+  const groups = eventOverlap(rows, report);
+  assert.deepEqual(
+    groups.map((group) => group.rows.length),
+    [23, 1, 0, 59],
+  );
+  assert.equal(groups[1].rows[0].issue_utc, "2024-06-11T02:00:00+00:00");
+  const tape = report.metrics[report.selected_tape];
+  const bars = report.metrics[report.matched_twin];
+  assert.equal(groups[0].rows.length + groups[2].rows.length, tape.tp);
+  assert.equal(groups[0].rows.length + groups[1].rows.length, bars.tp);
+  assert.equal(groups.flatMap((group) => group.rows).length, tape.events);
+  const atCutoff = {
+    ...rows[0],
+    event: 1,
+    [report.selected_tape]: tape.alert_cutoff,
+    [report.matched_twin]: bars.alert_cutoff,
+  };
+  assert.equal(eventOverlap([atCutoff], report)[3].rows.length, 1);
+});
+
+test("demo steps and evidence return routes survive refresh with safe defaults", () => {
+  for (const step of demoSteps) {
+    assert.equal(readRoute(demoHash(step)).demoStep, step);
+    const drill = routeHash(
+      "data",
+      cases.first_alert.issue_utc,
+      report.selected_tape,
+      { returnTo: step, stage: "Execution evidence" },
+    );
+    const route = readRoute(drill);
+    assert.equal(route.returnTo, step);
+    assert.equal(route.stage, "Execution evidence");
+    assert.ok(!drill.includes("undefined"));
+  }
+  assert.equal(readRoute("#/demo").demoStep, "trades");
+  assert.equal(readRoute("#/demo/unknown").demoStep, "trades");
+  assert.equal(
+    readRoute("#/data?returnTo=unknown&stage=unknown").returnTo,
+    undefined,
+  );
+  assert.equal(
+    readRoute("#/data?returnTo=unknown&stage=unknown").stage,
+    undefined,
+  );
+  const session = freshDemo();
+  session.phase = "outcome";
+  session.vote = "Warn";
+  session.concentrated = true;
+  assert.deepEqual(freshDemo(), {
+    phase: "vote",
+    vote: null,
+    concentrated: false,
+  });
 });

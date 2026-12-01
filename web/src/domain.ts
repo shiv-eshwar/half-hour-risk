@@ -121,20 +121,90 @@ export function precisionRecall(rows: Forecast[], model: Model) {
   });
   return { points, ap };
 }
-export type View = "replay" | "comparison" | "data";
+export const demoSteps = [
+  "trades",
+  "forecast",
+  "provenance",
+  "results",
+  "tradeoff",
+] as const;
+export type DemoStep = (typeof demoSteps)[number];
+export type View = "replay" | "comparison" | "data" | "demo";
+export type DemoSession = {
+  concentrated: boolean;
+  vote: "Warn" | "Hold" | null;
+  phase: "vote" | "decision" | "outcome";
+};
+export const freshDemo = (): DemoSession => ({
+  concentrated: false,
+  vote: null,
+  phase: "vote",
+});
+export const pipelineStages = [
+  "Source archives",
+  "Spark preparation",
+  "Forecast construction",
+  "Published result",
+  "Execution evidence",
+] as const;
+export type PipelineStage = (typeof pipelineStages)[number];
+function isDemoStep(value: string | null | undefined): value is DemoStep {
+  return demoSteps.includes(value as DemoStep);
+}
+export function eventOverlap(rows: Forecast[], report: Holdout) {
+  const groups = [
+    { label: "Both models", rows: [] as Forecast[] },
+    { label: "Bars alone", rows: [] as Forecast[] },
+    { label: "Tape alone", rows: [] as Forecast[] },
+    { label: "Neither model", rows: [] as Forecast[] },
+  ];
+  const tape = report.selected_tape;
+  const bars = report.matched_twin;
+  for (const row of rows.filter((row) => row.event === 1)) {
+    const tapeAlert = isAlert(row[tape], report.metrics[tape].alert_cutoff);
+    const barsAlert = isAlert(row[bars], report.metrics[bars].alert_cutoff);
+    if (tapeAlert && barsAlert) groups[0].rows.push(row);
+    else if (barsAlert) groups[1].rows.push(row);
+    else if (tapeAlert) groups[2].rows.push(row);
+    else groups[3].rows.push(row);
+  }
+  return groups;
+}
 export function readRoute(hash: string) {
   const [path, query] = hash.replace(/^#\/?/, "").split("?");
   const params = new URLSearchParams(query);
-  const view: View = path === "comparison" || path === "data" ? path : "replay";
+  const [page, step] = path.split("/");
+  const view: View =
+    page === "demo"
+      ? "demo"
+      : page === "comparison" || page === "data"
+        ? page
+        : "replay";
+  const returnTo = params.get("returnTo");
+  const stage = params.get("stage") as PipelineStage;
   const candidate = params.get("model") as Model;
   return {
     view,
+    ...(view === "demo"
+      ? { demoStep: isDemoStep(step) ? step : demoSteps[0] }
+      : {}),
+    ...(isDemoStep(returnTo) ? { returnTo } : {}),
+    ...(view === "data" && pipelineStages.includes(stage) ? { stage } : {}),
     model: models.includes(candidate) ? candidate : models[0],
     at: Number.isFinite(Date.parse(params.get("at") || ""))
       ? stamp(params.get("at")!)
       : "2024-05-01T07:30:00.000Z",
   };
 }
-export function routeHash(view: View, at: string, model: Model) {
-  return `#/${view}?${new URLSearchParams({ at: stamp(at), model })}`;
+export function routeHash(
+  view: View,
+  at: string,
+  model: Model,
+  options: { returnTo?: DemoStep; stage?: PipelineStage } = {},
+) {
+  const params = new URLSearchParams({ at: stamp(at), model });
+  if (options.returnTo) params.set("returnTo", options.returnTo);
+  if (options.stage) params.set("stage", options.stage);
+  return `#/${view}?${params}`;
 }
+export const demoHash = (step: DemoStep) => `#/demo/${step}`;
