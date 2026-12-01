@@ -11,3 +11,6 @@ spark-warehouse/
 .sparkStaging/
 metastore_db/
 derby.log
+web/node_modules/
+web/dist/
+web/public/data/

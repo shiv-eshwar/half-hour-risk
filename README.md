@@ -48,3 +48,26 @@ scripts/run predict --at 2024-05-15T12:30Z
 The command prints the target interval, score, alert cutoff and decision. Use `scripts/reproduce` to rebuild the full experiment from the pinned inputs, including the benchmarks and tests. [Engineering guide](engineering.md)
 
 from pritam gupta reading this 
+
+## React demonstration UI
+
+The React dashboard replays the published Spark results, compares model warning policies, and exposes the original evidence through local HTTP requests. It includes the May 1 warning, May 15 missed event, and the July 1 forecast whose outcome is unavailable in the selected archive.
+
+Use Node.js 22.18 or newer and Python 3. From the repository root, start the UI with these commands.
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173. The data export runs automatically before development and production builds. It uses the committed results and manifest, so the demo works without the large source archives or a running Spark process. Fonts, charts, and exported data are served locally and remain usable with Wi-Fi disabled.
+
+Build and serve the production version from `web/` with these commands. Stop the development server first if it occupies port 5173.
+
+```bash
+npm run build
+npm run preview
+```
+
+Run `npm test` from `web/` to check published scores, model-specific cutoffs, precision–recall ties, the archive-boundary case, and timestamp routing. The five-minute demonstration flows from the May 1 outcome reveal to its record inspector, the May 15 miss, model comparison and the cutoff experiment, then the pipeline and measured Spark execution. Existing Spark and Streamlit entry points are documented above.

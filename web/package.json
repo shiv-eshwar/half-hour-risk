@@ -1,0 +1,27 @@
+{
+  "name": "half-hour-risk-ui",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "data": "python3 scripts/export_data.py",
+    "predev": "npm run data",
+    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "prebuild": "npm run data",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5173 --strictPort",
+    "test": "npm run data && node --experimental-strip-types --test src/domain.test.ts"
+  },
+  "dependencies": {
+    "@fontsource/source-sans-3": "^5.2.9",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "recharts": "^3.8.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0"
+  }
+}
